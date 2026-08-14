@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wands at Dawn — Dueling Club</title>
+<link rel="stylesheet" href="style.css?v=19">
+</head>
+<body>
+
+<div id="stage">
+
+  <!-- ======= TOP HUD : nameplates + health ======= -->
+  <header id="topHud">
+    <div class="plate plate-player">
+      <div class="plate-name">You — Apprentice Duelist</div>
+      <div class="bar hp-bar"><div class="bar-fill hp-fill" id="playerHpFill"></div>
+        <span class="bar-text" id="playerHpText">1000 / 1000</span></div>
+    </div>
+
+    <div id="vsEmblem"><span>⚜</span><em>DUEL</em><span>⚜</span></div>
+
+    <div class="plate plate-enemy">
+      <div class="plate-name" id="enemyTitle">Rival — Adept of the Crimson Circle</div>
+      <div class="bar hp-bar"><div class="bar-fill hp-fill enemy" id="enemyHpFill"></div>
+        <span class="bar-text" id="enemyHpText">1000 / 1000</span></div>
+    </div>
+  </header>
+
+  <!-- ======= ARENA CANVAS ======= -->
+  <div id="arenaWrap">
+    <canvas id="game" width="1280" height="640"></canvas>
+
+    <!-- Card tooltip (filled by JS on hover) -->
+    <div id="tooltip" class="hidden">
+      <h4 id="ttName"></h4>
+      <p id="ttDesc"></p>
+    </div>
+
+    <!-- Training-cave exit (only during training) -->
+    <button id="leaveCave" class="cave-exit hidden">⟵ Leave Cave</button>
+
+    <!-- Training-cave control panel (only during training) -->
+    <div id="trainPanel" class="hidden">
+      <div class="tp-head">⚙ Dummy Controls</div>
+      <div class="tp-row"><label>Knight HP</label><input id="tpHp" type="number" min="1" max="99999" value="1200"></div>
+      <div class="tp-row"><label>Shield</label><input id="tpShield" type="number" min="0" max="99999" value="300"></div>
+      <button id="tpApply" class="tp-btn">Apply &amp; Respawn</button>
+      <div class="tp-head">✦ Cast Any Spell</div>
+      <div id="tpSpells"></div>
+    </div>
+
+    <!-- Start overlay -->
+    <div id="startOverlay" class="overlay">
+      <div class="overlay-card">
+        <h1>Wands at Dawn</h1>
+        <h2>— The Dueling Club —</h2>
+        <p class="rules">
+          Left-click your half of the arena to <b>move</b> (spends a Movement Card).<br>
+          Click a card (or press <b>1–4</b>) then click the arena to <b>cast</b>.<br>
+          Right-click or <b>Esc</b> cancels aiming. Reduce your rival to zero health!<br>
+          Build an <b>8-card deck</b> between battles. Defeated foes drop <b>keys</b> —
+          Grunts drop <b>Silver</b>, Elites drop <b>Gold</b>, Bosses drop <b>Diamond</b>.
+          Spend them on <b>3 books</b> to learn new spells, and beware the stronger rivals ahead.
+        </p>
+        <button id="startBtn">⚡ Enter the Duel ⚡</button>
+        <div><button id="trainBtn" class="ghost-btn">🕯 Enter the Training Cave</button></div>
+      </div>
+    </div>
+
+    <!-- Game-over overlay -->
+    <div id="endOverlay" class="overlay hidden">
+      <div class="overlay-card">
+        <h1 id="endTitle">VICTORY</h1>
+        <p id="endSub">Your rival collapses in a shower of sparks.</p>
+        <button id="restartBtn">Prepare Next Duel</button>
+      </div>
+    </div>
+
+    <!-- Wand Ceremony (once per run) -->
+    <div id="wandOverlay" class="overlay hidden">
+      <div class="overlay-card wand-card">
+        <h1>The Wand Ceremony</h1>
+        <div class="core-reel-wrap">
+          <div class="core-reel" id="coreReel"><div class="core-slot" id="coreSlot">🔮</div></div>
+          <div class="core-halo" id="coreHalo"></div>
+        </div>
+        <h2 id="wandStep">The wand chooses the wizard…</h2>
+        <div id="coreInfo" class="core-info hidden"></div>
+        <button id="spinBtn">Spin the Wand</button>
+        <div id="woodSection" class="hidden">
+          <p class="deck-note">Now choose your wand wood — a ★ marks a matching synergy:</p>
+          <div id="woodGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Between-battle deck builder -->
+    <div id="deckOverlay" class="overlay hidden">
+      <div class="overlay-card deck-card">
+        <h1 id="deckTitle">Battle 1</h1>
+        <div id="rewardNote" class="reward-note hidden"></div>
+        <div id="keyRack"></div>
+        <p class="deck-note">Open a book with a matching key to learn a random new spell</p>
+        <div id="bookShelf"></div>
+        <h2 id="unlockNote" class="hidden"></h2>
+        <p class="deck-note">Your grimoire — click a card to add a copy to your deck</p>
+        <div id="collectionGrid"></div>
+        <p class="deck-note">Your deck (<span id="deckCnt">0</span> / <span id="deckMax">8</span>) — click a card to remove it</p>
+        <div id="deckRow"></div>
+        <button id="battleBtn">Enter Battle</button>
+        <div><button id="trainDeckBtn" class="ghost-btn">🕯 Test this Deck in the Cave</button></div>
+        <div id="resetProgress" class="reset-link">reset all progress</div>
+      </div>
+    </div>
+
+    <!-- Key-unseal summon animation (plays each time a key opens a book) -->
+    <div id="openFx" class="overlay hidden">
+      <div class="fx-stage" id="fxStage">
+        <div class="fx-rays"></div>
+        <div class="fx-lock" id="fxLock"></div>
+        <div class="fx-key" id="fxKey"><span class="fx-key-bow"></span><span class="fx-key-stem"></span></div>
+        <div class="fx-book" id="fxBook">
+          <span class="fx-book-half fx-book-l"></span>
+          <span class="fx-book-half fx-book-r"></span>
+          <span class="fx-burst"></span>
+        </div>
+        <div class="fx-card mini-card" id="fxCard"></div>
+        <div class="fx-label" id="fxLabel"></div>
+        <div class="fx-skip">click to skip</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= BOTTOM TRAY : movement, mana, hand, next card ======= -->
+  <footer id="tray">
+
+    <div id="leftGauges">
+      <div id="moveOrb" title="Movement Cards">
+        <span id="moveCount">25</span>
+        <label>MOVE</label>
+      </div>
+      <div id="akBadge" class="hidden" title="Killing Curse stacks">
+        <span id="akCount">0</span><label>AK</label>
+      </div>
+    </div>
+
+    <div id="manaBlock">
+      <div class="bar mana-bar"><div class="bar-fill mana-fill" id="manaFill"></div>
+        <div id="manaPips"></div>
+        <span class="bar-text" id="manaText">5.0 / 10</span></div>
+    </div>
+
+    <div id="hand"><!-- card elements injected by JS --></div>
+
+    <div id="nextBlock">
+      <label>NEXT</label>
+      <div id="nextCard" class="mini-card"></div>
+      <div id="deckCount">Deck: 21</div>
+    </div>
+
+  </footer>
+</div>
+
+<script src="game.js?v=50"></script>
+</body>
+</html>
